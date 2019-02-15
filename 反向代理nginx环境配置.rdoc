@@ -3,6 +3,6 @@
   2 打开 nginx_log_analysis中的文件： /opt/nginx/lua/log_collection/config/sdt.lua 
     将配置中的online设置为true，表示日志分析系统将会和容灾系统打通（作用是记录在influxdb的数据如果有支持容灾的，会被打上标签）
     online=true
-  3   
+  3 
 
 
