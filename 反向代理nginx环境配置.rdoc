@@ -1,0 +1,8 @@
+请先安装 nginx_log_analysis （https://github.com/leehomewl/nginx_log_analysis）工具， 它支持日志存储和实时分析，利用静态容灾的切换，并且更方便部署。关于没有使用nginx_log_analysis的用户，暂时还没有提供wiki，等空闲了补上，请大家见谅了。
+  1 安装nginx_log_analysis （安装文档： https://github.com/leehomewl/nginx_log_analysis/wiki）
+  2 打开 nginx_log_analysis中的文件： /opt/nginx/lua/log_collection/config/sdt.lua 
+    将配置中的online设置为true，表示日志分析系统将会和容灾系统打通（作用是记录在influxdb的数据如果有支持容灾的，会被打上标签）
+    online=true
+  3   
+
+
