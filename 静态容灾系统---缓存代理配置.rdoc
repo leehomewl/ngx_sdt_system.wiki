@@ -11,7 +11,8 @@
     yum install  perl-Digest-MD5 -y
     /usr/local/openresty/bin/opm    install  pintsized/lua-resty-http 
     /usr/local/openresty/bin/opm  install  xiangnanscu/lua-resty-random 
- 2 配置 ngx_sdt_system
+
+2 配置 ngx_sdt_system
    mkdir -p  /opt/nginx/lua
    git clone https://github.com/leehomewl/ngx_sdt_system
    cp -pR ngx_sdt_system/cache_proxy/ /opt/nginx/lua/
