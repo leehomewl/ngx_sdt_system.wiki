@@ -15,7 +15,15 @@
     include /opt/nginx/lua/staic_dt/nginx_conf/http_block.conf;
     more_set_headers "Upstream-Name: $proxy_host";
 5  配置MySQL读取（如果url需要容灾，会修改mysql中的字段属性，ngx会同步进来）
-   修改 vim  /opt/nginx/lua/staic_dt/config/config.lua  的中 mysql_config 配置，请保持和nginx_log_analysis中的mysql_config 一致
+   修改 vim  /opt/nginx/lua/staic_dt/config/config.lua  的中 mysql_config 配置，
+   请保持和nginx_log_analysis中的mysql_config 一致
+6 激活切换配置
+   vim  /opt/nginx/lua/log_collection/lua_script/cron.lua 
+
+   将 注释掉的此两行激活，去掉 -- ，让配置激活 
+   --local cron_add_to_lc = require "staic_dt.lua_script.cron_add_to_lc"
+   --cron_add_to_lc.set_dt_cache()
+
 
 6  验证模块加载是否正常。
    重载nginx配置。发送几条请求，检查error.log是否有ngx_lua有关的报错信息，确认请求是否正常返回。
