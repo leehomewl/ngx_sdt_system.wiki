@@ -1,0 +1,17 @@
+如果你没有现成的缓存系统用来做容灾和降级处理，你可以用本功能来实现一个自我数据爬取并生成容灾的缓存数据。它的作用原理是从日志分析系统的influxdb存储中，获取到包含了可以容灾的url的具体请求，去重后，进行
+
+1 爬虫安装
+   安装方式和 https://github.com/leehomewl/ngx_sdt_system/wiki/%E9%9D%99%E6%80%81%E5%AE%B9%E7%81%BE%E7%B3%BB%E7%BB%9F---%E7%BC%93%E5%AD%98%E4%BB%A3%E7%90%86%E9%85%8D%E7%BD%AE 中的  <<1 反向代理的安装>> 一致。
+
+2 配置爬虫
+      
+      cp ngx_sdt_system/ngx_spider/ /opt/nginx/lua/ -pR
+      # 配置influxdb 连接地址和爬虫数据的队列配置
+      vim /opt/nginx/lua/ngx_spider/config/config.lua 
+      #config.lua中只有这个不是必须配置的，其他的必须进行配置，请按照注释说明，进行配置：
+      --临时文件，用来存放从influxdb导出json数据，数据是URL，供爬取使用
+      _M.tmp_url_file =  '/tmp/ngx_org_url.json'
+3 启动爬虫
+   #拷贝一个配置文件，文件内容可以直接用于线上也可以测试使用，增加worker 会提升爬虫的效率，但是可能会对线上服务造成一定的压力，请合理使用
+   cp ngx_sdt_system/test_nginx_conf/nginx_spider_dt.conf  /usr/local/openresty/nginx/conf/
+   /usr/local/openresty/nginx/sbin/nginx  -c /usr/local/openresty/nginx/conf/nginx_spider_dt.conf 
