@@ -41,6 +41,6 @@
 
 6  启动缓存代理
    #nginx使用了 proxy_cache做为缓存，大家可以进行配置优化，现在配置已经完成修改，可以启动nginx了。
-   /usr/local/openresty/nginx/sbin/nginx  -c /usr/local/openresty/nginx/conf/nginx_spider_dt.conf 
+   /usr/local/openresty/nginx/sbin/nginx  -c /usr/local/openresty/nginx/conf/proxy_cache_ngx.conf 
 
    
