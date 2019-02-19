@@ -1,0 +1,32 @@
+分片的方式使用了比较偷懒的方案，但是很实用：
+  #先编辑配置 vim /opt/nginx/lua/cache_proxy/nginx_conf/http_block.conf 
+  #找到下面的一个配置，它是利用了split_clients 模块完成的分片，split_clients 可以参考官网的具体作用:
+    split_clients $request_uri $redis_sharding {
+                   50%               redis_server_1;
+                   50%               redis_server_2;
+    }
+   #如果你需要新增一个节点，就写成如下：
+    split_clients $request_uri $redis_sharding {
+                   33%               redis_server_1;
+                   33%               redis_server_2;
+                   *                 redis_server_3；
+    }
+    #此时新增了一个redis_server_3 ，然后在去/opt/nginx/lua/cache_proxy/config/config.lua
+    配置如下：
+
+    _M.redis_sharding = {
+        redis_server_1 = {
+           host = "127.0.0.1",
+           port = 6379,
+        },
+        redis_server_2 = {
+           host = "127.0.0.1",
+           port = 6379,
+        },
+        redis_server_3 = {
+           host = "192.168.1.12",
+           port = 6379,
+        },
+    }
+
+重启nginx就生效了。
