@@ -37,6 +37,7 @@
 4 redis新增节点，提升性能： 
    #如果使用者觉得 2个redis 都扛不住压力，新增更多的redis节点，请查看 https://github.com/leehomewl/ngx_sdt_system/wiki/%E6%96%B0%E5%A2%9Eredis%E8%8A%82%E7%82%B9%E6%96%B9%E5%BC%8F---%E5%AD%98%E6%94%BE%E7%BC%93%E5%AD%98%E6%97%B6%E9%97%B4%E5%88%86%E7%89%87%E7%9A%84%E7%B4%A2%E5%BC%95
 5  /opt/nginx/lua/cache_proxy/config/config.lua  中保持其他参数需要nginx_log_analysis 的config.lua一致，请看配置中注释的说明即可。   
+
 6  nginx使用了 proxy_cache做为缓存，大家可以进行配置优化，现在配置已经完成修改，可以启动nginx了。
 
 
