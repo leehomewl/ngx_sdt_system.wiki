@@ -1,0 +1,43 @@
+容灾系统的缓存涉及到了时间版本的切换和查询，所以需要一个反向代理来配合查找。因此请在容灾缓存系统的数据前配置一个反向代理，如果你之前就已经有了容灾系统的缓存数据并且不需要时间版本，可以忽略此配置。
+
+1 反向代理的安装：
+   我们使用了openresty来做反向代理，组件更多，方便配置。
+    #安装openresty
+    wget https://openresty.org/download/openresty-1.13.6.2.tar.gz
+    tar -zxvf openresty-1.13.6.2.tar.gz 
+    cd openresty-1.13.6.2/
+    ./configure && make && make install
+    #安装模块组件
+    yum install  perl-Digest-MD5 -y
+    /usr/local/openresty/bin/opm    install  pintsized/lua-resty-http 
+    /usr/local/openresty/bin/opm  install  xiangnanscu/lua-resty-random 
+ 2 配置 ngx_sdt_system
+   mkdir -p  /opt/nginx/lua
+   git clone https://github.com/leehomewl/ngx_sdt_system
+   cp -pR ngx_sdt_system/cache_proxy/ /opt/nginx/lua/
+   #使用一个配置过的conf 问题，它可以用于测试，也可以用于线上使用， 只是在线上使用过程中，如果并发过多的话，建议多加硬盘，或者使用varnish来缓存（varnish缓存需要设置key的hash值中包含 host ，request_uri, http_need_static_dt_version头信息即可）
+   cp ngx_sdt_system/test_nginx_conf/proxy_cache_ngx.conf  /usr/local/openresty/nginx/conf/
+   #修改 /usr/local/openresty/nginx/conf/proxy_cache_ngx.conf 
+   #将upstream nginx_servers配置的server改成你们线上的 反向代理nginx， 即之前配置的这个nginx：
+   https://github.com/leehomewl/ngx_sdt_system/wiki/%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86nginx%E7%8E%AF%E5%A2%83%E9%85%8D%E7%BD%AE
+   # 另外 proxy_cache_ngx.conf 的 server {}快中，有很多注释配置，请使用时根据需求配置，比较简单，不做过多说明
+3 配置url 时间版本的对应数据
+   #修改 /opt/nginx/lua/cache_proxy/config/config.lua  ，添加redis配置，默认支持2个节点，可以配置成一样的，如果配置成不一样的节点，就会形成数据分片，每个redis 的数据都不一样， 但redis分片不支持高可用，如果要做redis的高可用，可自行实现
+   #注意： redis 的作用是记录每个url 有多少个时间缓存的版本， 并不是存放每个url 的缓存数据的。
+    _M.redis_sharding = {
+        redis_server_1 = {
+           host = "127.0.0.1",
+           port = 6379,
+        },
+        redis_server_2 = {
+           host = "127.0.0.1",
+           port = 6379,
+        },
+    }
+4 redis新增节点，提升性能： 
+   #如果使用者觉得 2个redis 都扛不住压力，新增更多的redis节点，请查看 https://github.com/leehomewl/ngx_sdt_system/wiki/%E6%96%B0%E5%A2%9Eredis%E8%8A%82%E7%82%B9%E6%96%B9%E5%BC%8F---%E5%AD%98%E6%94%BE%E7%BC%93%E5%AD%98%E6%97%B6%E9%97%B4%E5%88%86%E7%89%87%E7%9A%84%E7%B4%A2%E5%BC%95
+5  /opt/nginx/lua/cache_proxy/config/config.lua  中保持其他参数需要nginx_log_analysis 的config.lua一致，请看配置中注释的说明即可。   
+6  nginx使用了 proxy_cache做为缓存，大家可以进行配置优化，现在配置已经完成修改，可以启动nginx了。
+
+
+   
