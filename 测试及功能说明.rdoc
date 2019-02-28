@@ -1,0 +1,117 @@
+
+1  进入mysql，先让下面的3个url支持容灾（支持容灾不代表把请求指向容灾系统了，而是表示把支持容灾的URL的请求去重后被爬虫爬取，并且在请求异常是自动触发容灾，切换请求到容灾系统）：
+
+  | uri_type | host              | uri                     |
+  +----------+-------------------+-------------------------+
+  | precise  | test1.ngx_lua.com | /                       |
+  | regex    | test1.ngx_lua.com | /b/[0-9]+$              |
+  | wildcard | test2.ngx_lua.com | /*                      |
+   修改方式：  其中字段 catch_disaster 等于0 表示此URL不支持容灾， 等于1 表示可以支持容灾，如果服务异常的时候会将 支持容灾的URL进行自动降价，切换到容灾系统：
+
+  update nginx_var_information set  catch_disaster = 1 
+  where uri_type = 'precise'  and  uri = '/' and host = 'test1.ngx_lua.com';
+
+  update nginx_var_information set    catch_disaster = 1 
+  where uri = '/b/[0-9]+$' and host = 'test1.ngx_lua.com';
+
+  update nginx_var_information set  catch_disaster = 1 
+  where uri_type = 'wildcard'  and  uri = '/' and host = 'test1.ngx_lua.com';
+
+2  编写一个简单的测试脚本，curl.sh  把下面的命令全部加入文件，进行执行。
+注意： 请求的ip和端口是  客户端请求的nginx ，即真实服务的nginx， 不是容灾系统的nginx。 
+  for ((i=1; i<=1000; i ++))
+  do
+  curl  'http://127.0.0.1:80/'  -H 'Host: test1.ngx_lua.com'
+  curl  'http://127.0.0.1:80/b/123?test=1'  -H 'Host: test1.ngx_lua.com'
+  curl  'http://127.0.0.1:80/a/asd123.html'  -H 'Host: test2.ngx_lua.com'
+  curl  'http://127.0.0.1:80/a/axms.html'  -H 'Host: test2.ngx_lua.com'
+  curl  'http://127.0.0.1:80/abcc.json'  -H 'Host: test2.ngx_lua.com'
+  curl  'http://127.0.0.1:80/abc'  -H 'Host: test2.ngx_lua.com'
+  curl  'http://127.0.0.1:80/'  -H 'Host: test3.ngx_lua.com'
+  curl  'http://127.0.0.1:80/test3xxxxx'  -H 'Host: test3.ngx_lua.com'
+  curl  'http://127.0.0.1:80/test3'  -H 'Host: test3.ngx_lua.com'
+  done
+
+3 观察 容灾系统的反向代理的nginx，会定时的有请求进入系统，由于目前默认设置的是20分钟一个版本，所以20分钟后，爬虫才会批量请求，建议可以重启爬虫的nginx，让定时任务先执行一次，这样就会看到请求，也可以直接将ngx_spider/config/config.lua 中的配置 cache_version_updatetime ，改成 cache_version_updatetime = 1 ， 表示一分钟执行一次。 (注意， 线上可不需要1分钟生成一个版本哦， 这样会导致大量的请求的， 如果你需要1分钟一个版本，可以等我有空了更新下功能，新功能可以支持不同url更新缓存的时间不同)
+   
+4 容灾系统的反向代理nginx日志会显示如下（我改成一分钟了，执行的，方便多次观察）：
+  127.0.0.1 - - [19/Feb/2019:18:21:08 +0800] "GET /b/123?sa=12assd HTTP/1.1" 200 49 "-" "static_dt_spider" "-" "http_need_static_dt_version:1101"
+  127.0.0.1 - - [19/Feb/2019:18:21:08 +0800] "GET / HTTP/1.1" 200 44 "-" "static_dt_spider" "-" "http_need_static_dt_version:1101"
+  127.0.0.1 - - [19/Feb/2019:18:21:08 +0800] "GET /b/123?test=1 HTTP/1.1" 200 49 "-" "static_dt_spider" "-" "http_need_static_dt_version:1101"
+  127.0.0.1 - - [19/Feb/2019:18:22:08 +0800] "GET / HTTP/1.1" 200 44 "-" "static_dt_spider" "-" "http_need_static_dt_version:1102"
+  127.0.0.1 - - [19/Feb/2019:18:22:08 +0800] "GET /b/123?test=1 HTTP/1.1" 200 49 "-" "static_dt_spider" "-" "http_need_static_dt_version:1102"
+  127.0.0.1 - - [19/Feb/2019:18:23:08 +0800] "GET / HTTP/1.1" 200 44 "-" "static_dt_spider" "-" "http_need_static_dt_version:1103"
+  127.0.0.1 - - [19/Feb/2019:18:23:08 +0800] "GET /b/123?test=1 HTTP/1.1" 200 49 "-" "static_dt_spider" "-" "http_need_static_dt_version:1103"
+  127.0.0.1 - - [19/Feb/2019:18:24:08 +0800] "GET / HTTP/1.1" 200 44 "-" "static_dt_spider" "-" "http_need_static_dt_version:1104"
+  127.0.0.1 - - [19/Feb/2019:18:24:08 +0800] "GET /b/123?test=1 HTTP/1.1" 200 49 "-" "static_dt_spider" "-" "http_need_static_dt_version:1104"
+  127.0.0.1 - - [19/Feb/2019:18:25:08 +0800] "GET / HTTP/1.1" 200 44 "-" "static_dt_spider" "-" "http_need_static_dt_version:1105"
+  127.0.0.1 - - [19/Feb/2019:18:25:08 +0800] "GET /b/123?test=1 HTTP/1.1" 200 49 "-" "static_dt_spider" "-" "http_need_static_dt_version:1105"
+  127.0.0.1 - - [19/Feb/2019:18:26:08 +0800] "GET / HTTP/1.1" 200 44 "-" "static_dt_spider" "-" "http_need_static_dt_version:1106"
+  127.0.0.1 - - [19/Feb/2019:18:26:08 +0800] "GET /b/123?test=1 HTTP/1.1" 200 49 "-" "static_dt_spider" "-" "http_need_static_dt_version:1106"
+  
+    如果有这些的日志显示，那证明请求已经开始去更新到容灾的缓存系统了
+
+5  模拟服务异常：如果请求的可用性异常，或者的 响应缓慢，此时监控会触发修改mysql 的数据，让url服务进行容灾，可以模拟上面的支持容灾的url出现异常，比如：
+   mysql字段属性说明：
+   其中 DT_status=1 表示url出现异常，需要切换到容灾（默认等于0，表示不需要容灾）
+   其中 switch_percentage = 70，表示随机分配70%的请求到容灾系统，另外30%进入后端，推荐应对服务请求量大的时候导致的压力情况。（默认为0，表示0%的请求被分配到容灾系统）
+   
+  update nginx_var_information set  DT_status = 1,switch_percentage = 100
+  where uri_type = 'precise'  and  uri = '/' and host = 'test1.ngx_lua.com';
+
+  update nginx_var_information set    DT_status = 1,switch_percentage = 70
+  , DT_status = 1 where uri = '/b/[0-9]+$' and host = 'test1.ngx_lua.com';   
+
+
+6 访问代理nginx （不是容灾代理nginx，是客户端访问的nginx。）
+  可以看到测试结果：
+  [root@VM_4_144_centos ~]#  curl 'http://127.0.0.1:80/b/123?test=1' -H 'Host: test1.ngx_lua.com' -i
+  HTTP/1.1 200 OK
+  Server: nginx/1.12.2
+  Date: Tue, 19 Feb 2019 10:51:44 GMT
+  Content-Type: application/octet-stream
+  Transfer-Encoding: chunked
+  Connection: keep-alive
+  Upstream-Name: dt_cache_server
+  X-Proxy-Cache: 1131-HIT
+  如果你访问一个不存在的url ，那么去容灾，容灾系统如果没有，就会将请求在访问 线上的nginx，请求一次，看能否获取到数据，
+  所以此时 X-Proxy-Cache: 1131-MISS 是miss 的。 当你在访问一次就是HIT，下面是2条请求的对比。
+  
+  访问正常: test1.ngx_lua.com/b/123
+  [root@VM_4_144_centos ~]#  curl 'http://127.0.0.1:80/b/123?test=1123' -H 'Host: test1.ngx_lua.com' -i
+  HTTP/1.1 200 OK
+  Server: nginx/1.12.2
+  Date: Tue, 19 Feb 2019 10:51:48 GMT
+  Content-Type: application/octet-stream
+  Transfer-Encoding: chunked
+  Connection: keep-alive
+  Upstream-Name: dt_cache_server
+  X-Proxy-Cache: 1131-MISS
+  
+  访问正常: test1.ngx_lua.com/b/123
+  [root@VM_4_144_centos ~]#  curl 'http://127.0.0.1:80/b/123?test=1123' -H 'Host: test1.ngx_lua.com' -i
+  HTTP/1.1 200 OK
+  Server: nginx/1.12.2
+  Date: Tue, 19 Feb 2019 10:51:50 GMT
+  Content-Type: application/octet-stream
+  Transfer-Encoding: chunked
+  Connection: keep-alive
+  Upstream-Name: dt_cache_server
+  X-Proxy-Cache: 1131-HIT
+
+7 当你访问后， 爬虫服务会将你访问过的请求，定时去重和爬取，此时你应该会看到 客户端请求的nginx中会定时的出现爬虫访问的日志：
+并且容灾系统有请求镜像功能，它会把用户的请求在镜像一份回客户端请求的nginx，在访问到线上的真实服务，来验证线上服务是否恢复正常。
+
+8 假设监控已经发现url已经恢复稳定性，那么就修改mysql 的表数据，让url关闭容灾功能。
+  update nginx_var_information set  DT_status = 0,switch_percentage = 0
+  where uri_type = 'precise'  and  uri = '/' and host = 'test1.ngx_lua.com';
+
+  update nginx_var_information set   DT_status = 0,switch_percentage = 0
+  , DT_status = 1 where uri = '/b/[0-9]+$' and host = 'test1.ngx_lua.com';   
+
+9 执行完后，几秒钟左右，在客户端请求的nginx上的日志，你会发现请求去后端的真实服务了。
+
+
+10 关于触发容灾的条件，请大家在influxdb中使用连续查询的数据来作为触发条件，修改mysql 的操作，大家可以自行实现脚本等。
+此处diy 的事情我就不多说了。
+
