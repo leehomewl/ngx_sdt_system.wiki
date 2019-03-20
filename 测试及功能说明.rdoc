@@ -60,7 +60,7 @@
   where uri_type = 'precise'  and  uri = '/' and host = 'test1.ngx_lua.com';
 
   update nginx_var_information set    DT_status = 1,switch_percentage = 70
-  , DT_status = 1 where uri = '/b/[0-9]+$' and host = 'test1.ngx_lua.com';   
+  where uri = '/b/[0-9]+$' and host = 'test1.ngx_lua.com';   
 
 
 6 访问代理nginx （不是容灾代理nginx，是客户端访问的nginx。）
@@ -107,7 +107,7 @@
   where uri_type = 'precise'  and  uri = '/' and host = 'test1.ngx_lua.com';
 
   update nginx_var_information set   DT_status = 0,switch_percentage = 0
-  , DT_status = 1 where uri = '/b/[0-9]+$' and host = 'test1.ngx_lua.com';   
+  where uri = '/b/[0-9]+$' and host = 'test1.ngx_lua.com';   
 
 9 执行完后，几秒钟左右，在客户端请求的nginx上的日志，你会发现请求去后端的真实服务了。
 
